@@ -191,11 +191,16 @@ def configure_matplotlib_fonts(force_refresh: bool = True, silent: bool = False)
         
         else:
             # ========== 使用系统字体名称 ==========
-            mpl.rcParams['font.family'] = 'sans-serif'
-            mpl.rcParams['font.sans-serif'] = [font_name, font_name, font_name] + mpl.rcParams['font.sans-serif']
+            # 关键：直接设置 font.family 为实际字体名称，而不是 'sans-serif'
+            mpl.rcParams['font.family'] = font_name
+            mpl.rcParams['font.sans-serif'] = [font_name, font_name, font_name]
+            mpl.rcParams['font.serif'] = [font_name, font_name, font_name]
+            mpl.rcParams['font.monospace'] = [font_name, font_name, font_name]
             
             if not silent:
                 logger.info(f"已配置系统字体: {font_name}")
+                logger.info(f"font.family = {mpl.rcParams['font.family']}")
+                logger.info(f"font.sans-serif = {mpl.rcParams['font.sans-serif']}")
         
         # ========== 通用设置 ==========
         # 解决负号显示问题
