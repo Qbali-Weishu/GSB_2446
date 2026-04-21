@@ -4,6 +4,7 @@ import os
 import sys
 import argparse
 import tempfile
+import logging
 from pathlib import Path
 from typing import List, Dict
 
@@ -14,6 +15,14 @@ from mrr_calculator import (
     DataValidationError
 )
 from waterfall_chart import create_waterfall_chart
+from font_config import configure_matplotlib_fonts
+
+# 配置日志
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 
 class TestMRRCalculation(unittest.TestCase):
@@ -29,6 +38,14 @@ class TestMRRCalculation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         """设置测试环境"""
+        # 配置中文字体
+        logger.info("配置中文字体...")
+        font_configured = configure_matplotlib_fonts()
+        if font_configured:
+            logger.info("中文字体配置成功")
+        else:
+            logger.warning("中文字体配置失败，中文可能显示为方块")
+        
         # 检查数据文件是否存在
         if not os.path.exists(cls.DATA_FILE):
             raise FileNotFoundError(f"测试数据文件不存在: {cls.DATA_FILE}")
@@ -52,6 +69,7 @@ class TestMRRCalculation(unittest.TestCase):
         
         # 创建临时目录用于测试
         cls.TEST_DATA_DIR = tempfile.mkdtemp(prefix='mrr_test_')
+        logger.info(f"创建临时测试目录: {cls.TEST_DATA_DIR}")
     
     @classmethod
     def tearDownClass(cls):
@@ -60,6 +78,7 @@ class TestMRRCalculation(unittest.TestCase):
         if cls.TEST_DATA_DIR and os.path.exists(cls.TEST_DATA_DIR):
             import shutil
             shutil.rmtree(cls.TEST_DATA_DIR)
+            logger.info(f"清理临时测试目录: {cls.TEST_DATA_DIR}")
     
     # ========== MRR计算测试 ==========
     
@@ -72,7 +91,7 @@ class TestMRRCalculation(unittest.TestCase):
             expected_beginning,
             f"月初MRR计算错误: 预期 {expected_beginning}, 实际 {self.metrics['beginning_mrr']}"
         )
-        print(f"✓ 月初MRR计算正确: ${expected_beginning:,.2f}")
+        logger.info(f"✓ 月初MRR计算正确: ${expected_beginning:,.2f}")
     
     def test_ending_mrr_calculation(self):
         """测试月末MRR计算"""
@@ -83,7 +102,7 @@ class TestMRRCalculation(unittest.TestCase):
             expected_ending,
             f"月末MRR计算错误: 预期 {expected_ending}, 实际 {self.metrics['ending_mrr']}"
         )
-        print(f"✓ 月末MRR计算正确: ${expected_ending:,.2f}")
+        logger.info(f"✓ 月末MRR计算正确: ${expected_ending:,.2f}")
     
     def test_new_business_calculation(self):
         """测试新购收入计算"""
@@ -98,7 +117,7 @@ class TestMRRCalculation(unittest.TestCase):
             expected_new,
             f"新购收入计算错误: 预期 {expected_new}, 实际 {self.metrics['new_business']}"
         )
-        print(f"✓ 新购收入计算正确: +${expected_new:,.2f}")
+        logger.info(f"✓ 新购收入计算正确: +${expected_new:,.2f}")
     
     def test_churn_calculation(self):
         """测试流失收入计算"""
@@ -113,7 +132,7 @@ class TestMRRCalculation(unittest.TestCase):
             expected_churn,
             f"流失收入计算错误: 预期 {expected_churn}, 实际 {self.metrics['churn']}"
         )
-        print(f"✓ 流失收入计算正确: -${expected_churn:,.2f}")
+        logger.info(f"✓ 流失收入计算正确: -${expected_churn:,.2f}")
     
     def test_expansion_calculation(self):
         """测试升级收入计算"""
@@ -128,7 +147,7 @@ class TestMRRCalculation(unittest.TestCase):
             expected_expansion,
             f"升级收入计算错误: 预期 {expected_expansion}, 实际 {self.metrics['expansion']}"
         )
-        print(f"✓ 升级收入计算正确: +${expected_expansion:,.2f}")
+        logger.info(f"✓ 升级收入计算正确: +${expected_expansion:,.2f}")
     
     def test_contraction_calculation(self):
         """测试降级收入计算"""
@@ -143,7 +162,7 @@ class TestMRRCalculation(unittest.TestCase):
             expected_contraction,
             f"降级收入计算错误: 预期 {expected_contraction}, 实际 {self.metrics['contraction']}"
         )
-        print(f"✓ 降级收入计算正确: ${expected_contraction:,.2f}")
+        logger.info(f"✓ 降级收入计算正确: ${expected_contraction:,.2f}")
     
     def test_net_mrr_change_consistency(self):
         """测试净MRR变动一致性"""
@@ -162,7 +181,7 @@ class TestMRRCalculation(unittest.TestCase):
             places=2,
             msg=f"净MRR变动不一致: 方式1 {net_change_1}, 方式2 {net_change_2}"
         )
-        print(f"✓ 净MRR变动一致性验证通过: ${net_change_1:,.2f}")
+        logger.info(f"✓ 净MRR变动一致性验证通过: ${net_change_1:,.2f}")
     
     # ========== 瀑布图数据测试 ==========
     
@@ -201,7 +220,7 @@ class TestMRRCalculation(unittest.TestCase):
                         f"瀑布图 {label} 数据不一致"
                     )
         
-        print("✓ 瀑布图数据与明细一致性验证通过")
+        logger.info("✓ 瀑布图数据与明细一致性验证通过")
     
     def test_waterfall_cumulative_consistency(self):
         """测试瀑布图累计值一致性"""
@@ -235,7 +254,7 @@ class TestMRRCalculation(unittest.TestCase):
                 f"瀑布图第 {i+1} 个累计值错误: 预期 {expected}, 实际 {actual}"
             )
         
-        print("✓ 瀑布图累计值一致性验证通过")
+        logger.info("✓ 瀑布图累计值一致性验证通过")
     
     def test_percentage_calculation(self):
         """测试贡献占比计算"""
@@ -259,7 +278,7 @@ class TestMRRCalculation(unittest.TestCase):
             msg=f"流失占比计算错误"
         )
         
-        print("✓ 贡献占比计算验证通过")
+        logger.info("✓ 贡献占比计算验证通过")
     
     # ========== 变动类型分类测试 ==========
     
@@ -277,7 +296,7 @@ class TestMRRCalculation(unittest.TestCase):
             '续费': 50,
             '流失': 10,
             '升级': 7,
-            '降级': 6
+            '降级': 7
         }
         
         for ct, expected_count in expected_counts.items():
@@ -287,7 +306,7 @@ class TestMRRCalculation(unittest.TestCase):
                 f"{ct} 客户数量错误: 预期 {expected_count}, 实际 {stats[ct]['count']}"
             )
         
-        print("✓ 变动类型分类逻辑验证通过")
+        logger.info("✓ 变动类型分类逻辑验证通过")
     
     # ========== 瀑布图创建测试 ==========
     
@@ -306,7 +325,7 @@ class TestMRRCalculation(unittest.TestCase):
         saved_path = create_waterfall_chart(
             self.calculator, 
             save_path=test_save_path,
-            show_plot=False  # 明确不显示
+            show_plot=False  # 明确不显示，测试环境不显示
         )
         
         # 验证文件已创建
@@ -318,7 +337,7 @@ class TestMRRCalculation(unittest.TestCase):
         self.assertGreater(file_size, 0, "瀑布图文件为空")
         self.assertGreater(file_size, 1000, "瀑布图文件过小")
         
-        print(f"✓ 瀑布图创建功能验证通过 (文件大小: {file_size:,} bytes)")
+        logger.info(f"✓ 瀑布图创建功能验证通过 (文件大小: {file_size:,} bytes)")
         
         # 清理测试文件
         if os.path.exists(saved_path):
@@ -334,7 +353,7 @@ class TestMRRCalculation(unittest.TestCase):
             MRRCalculator(non_existent_file)
         
         self.assertIn("不存在", str(context.exception))
-        print("✓ 文件不存在错误处理验证通过")
+        logger.info("✓ 文件不存在错误处理验证通过")
     
     def test_missing_columns_error(self):
         """测试缺少必需列错误处理"""
@@ -350,7 +369,7 @@ class TestMRRCalculation(unittest.TestCase):
             MRRCalculator(invalid_file)
         
         self.assertIn("缺少必需的列", str(context.exception))
-        print("✓ 缺少必需列错误处理验证通过")
+        logger.info("✓ 缺少必需列错误处理验证通过")
     
     def test_invalid_change_type_error(self):
         """测试无效变动类型错误处理"""
@@ -372,7 +391,7 @@ class TestMRRCalculation(unittest.TestCase):
             MRRCalculator(invalid_file)
         
         self.assertIn("变动类型无效", str(context.exception))
-        print("✓ 无效变动类型错误处理验证通过")
+        logger.info("✓ 无效变动类型错误处理验证通过")
     
     def test_invalid_amount_logic_error(self):
         """测试金额逻辑错误处理"""
@@ -395,7 +414,7 @@ class TestMRRCalculation(unittest.TestCase):
             MRRCalculator(invalid_file)
         
         self.assertIn("新购客户", str(context.exception))
-        print("✓ 金额逻辑错误处理验证通过")
+        logger.info("✓ 金额逻辑错误处理验证通过")
     
     def test_negative_amount_error(self):
         """测试负数金额错误处理"""
@@ -417,7 +436,7 @@ class TestMRRCalculation(unittest.TestCase):
             MRRCalculator(invalid_file)
         
         self.assertIn("不能为负数", str(context.exception))
-        print("✓ 负数金额错误处理验证通过")
+        logger.info("✓ 负数金额错误处理验证通过")
     
     def test_empty_data_error(self):
         """测试空数据错误处理"""
@@ -434,39 +453,47 @@ class TestMRRCalculation(unittest.TestCase):
             MRRCalculator(invalid_file)
         
         self.assertIn("没有有效的订阅数据", str(context.exception))
-        print("✓ 空数据错误处理验证通过")
+        logger.info("✓ 空数据错误处理验证通过")
 
 
 def run_detailed_report(data_file: str = 'subscription_monthly_changes.csv'):
     """运行详细的验证报告"""
-    print("\n" + "="*70)
-    print("                    SaaS订阅MRR计算详细验证报告")
-    print("="*70)
+    logger.info("="*70)
+    logger.info("                    SaaS订阅MRR计算详细验证报告")
+    logger.info("="*70)
     
     try:
+        # 配置中文字体
+        logger.info("配置中文字体...")
+        font_configured = configure_matplotlib_fonts()
+        if font_configured:
+            logger.info("中文字体配置成功")
+        else:
+            logger.warning("中文字体配置失败，中文可能显示为方块")
+        
         # 加载数据
         calculator = MRRCalculator(data_file)
         metrics = calculator.metrics
         waterfall_data = calculator.get_waterfall_data()
         change_stats = calculator.get_change_type_stats()
         
-        print(f"\n数据文件: {data_file}")
+        logger.info(f"数据文件: {data_file}")
         
-        print("\n【1. 基础数据统计】")
-        print("-"*70)
+        logger.info("\n【1. 基础数据统计】")
+        logger.info("-"*70)
         total_customers = sum(stat['count'] for stat in change_stats.values())
-        print(f"  总客户数: {total_customers}")
-        print(f"  各类变动类型分布:")
+        logger.info(f"  总客户数: {total_customers}")
+        logger.info(f"  各类变动类型分布:")
         for ct in ['新购', '续费', '流失', '升级', '降级']:
             if ct in change_stats:
                 stat = change_stats[ct]
-                print(f"    {ct}: {stat['count']} 位客户 "
+                logger.info(f"    {ct}: {stat['count']} 位客户 "
                       f"(上月: ${stat['last_month_total']:,.0f}, "
                       f"本月: ${stat['current_month_total']:,.0f}, "
                       f"净变动: ${stat['net_change']:,.0f})")
         
-        print("\n【2. MRR计算验证】")
-        print("-"*70)
+        logger.info("\n【2. MRR计算验证】")
+        logger.info("-"*70)
         
         # 手动重新计算所有指标进行验证
         with open(data_file, 'r', encoding='utf-8') as f:
@@ -501,23 +528,23 @@ def run_detailed_report(data_file: str = 'subscription_monthly_changes.csv'):
             passed = manual == system
             all_passed = all_passed and passed
             status = '✓ 一致' if passed else '✗ 不一致'
-            print(f"  {name}:")
-            print(f"    手动计算: ${manual:,.2f}")
-            print(f"    系统计算: ${system:,.2f}")
-            print(f"    验证结果: {status}")
+            logger.info(f"  {name}:")
+            logger.info(f"    手动计算: ${manual:,.2f}")
+            logger.info(f"    系统计算: ${system:,.2f}")
+            logger.info(f"    验证结果: {status}")
         
-        print("\n【3. 瀑布图数据验证】")
-        print("-"*70)
-        print(f"  瀑布图各环节数据:")
+        logger.info("\n【3. 瀑布图数据验证】")
+        logger.info("-"*70)
+        logger.info(f"  瀑布图各环节数据:")
         for item in waterfall_data:
             if item['change'] != 0:
                 sign = '+' if item['change'] > 0 else ''
-                print(f"    {item['label']}: {sign}${item['change']:,.0f} ({item['percentage']:,.1f}%) -> 累计: ${item['cumulative']:,.0f}")
+                logger.info(f"    {item['label']}: {sign}${item['change']:,.0f} ({item['percentage']:,.1f}%) -> 累计: ${item['cumulative']:,.0f}")
             else:
-                print(f"    {item['label']}: ${item['value']:,.0f}")
+                logger.info(f"    {item['label']}: ${item['value']:,.0f}")
         
-        print("\n【4. 数学一致性验证】")
-        print("-"*70)
+        logger.info("\n【4. 数学一致性验证】")
+        logger.info("-"*70)
         
         formula_result = (
             metrics['beginning_mrr'] + 
@@ -530,21 +557,21 @@ def run_detailed_report(data_file: str = 'subscription_monthly_changes.csv'):
         formula_passed = abs(formula_result - metrics['ending_mrr']) < 0.001
         all_passed = all_passed and formula_passed
         
-        print(f"  公式验证: 月初MRR + 新购 - 流失 + 升级 + 降级 = 月末MRR")
-        print(f"    ${metrics['beginning_mrr']:,.0f} + ${metrics['new_business']:,.0f} - ${metrics['churn']:,.0f} + ${metrics['expansion']:,.0f} + ${metrics['contraction']:,.0f}")
-        print(f"    = ${formula_result:,.0f}")
-        print(f"    月末MRR: ${metrics['ending_mrr']:,.0f}")
-        print(f"    验证结果: {'✓ 一致' if formula_passed else '✗ 不一致'}")
+        logger.info(f"  公式验证: 月初MRR + 新购 - 流失 + 升级 + 降级 = 月末MRR")
+        logger.info(f"    ${metrics['beginning_mrr']:,.0f} + ${metrics['new_business']:,.0f} - ${metrics['churn']:,.0f} + ${metrics['expansion']:,.0f} + ${metrics['contraction']:,.0f}")
+        logger.info(f"    = ${formula_result:,.0f}")
+        logger.info(f"    月末MRR: ${metrics['ending_mrr']:,.0f}")
+        logger.info(f"    验证结果: {'✓ 一致' if formula_passed else '✗ 不一致'}")
         
         net_change = metrics['ending_mrr'] - metrics['beginning_mrr']
-        print(f"\n  净MRR变动: 月末MRR - 月初MRR = ${metrics['ending_mrr']:,.0f} - ${metrics['beginning_mrr']:,.0f} = ${net_change:,.0f}")
-        print(f"    增长率: {net_change/metrics['beginning_mrr']*100:,.2f}%")
+        logger.info(f"\n  净MRR变动: 月末MRR - 月初MRR = ${metrics['ending_mrr']:,.0f} - ${metrics['beginning_mrr']:,.0f} = ${net_change:,.0f}")
+        logger.info(f"    增长率: {net_change/metrics['beginning_mrr']*100:,.2f}%")
         
-        print("\n【5. 贡献度分析】")
-        print("-"*70)
+        logger.info("\n【5. 贡献度分析】")
+        logger.info("-"*70)
         beginning_mrr = metrics['beginning_mrr']
         
-        print(f"  各变动类型对MRR的贡献:")
+        logger.info(f"  各变动类型对MRR的贡献:")
         contributions = [
             ('新购', metrics['new_business'], metrics['new_business']/beginning_mrr*100),
             ('流失', -metrics['churn'], -metrics['churn']/beginning_mrr*100),
@@ -556,24 +583,22 @@ def run_detailed_report(data_file: str = 'subscription_monthly_changes.csv'):
         
         for name, amount, pct in contributions:
             sign = '+' if amount > 0 else ''
-            print(f"    {name}: {sign}${amount:,.0f} ({pct:,.2f}%)")
+            logger.info(f"    {name}: {sign}${amount:,.0f} ({pct:,.2f}%)")
         
-        print("\n" + "="*70)
+        logger.info("\n" + "="*70)
         if all_passed:
-            print("                          所有验证通过 ✓")
+            logger.info("                          所有验证通过 ✓")
         else:
-            print("                          部分验证失败 ✗")
-        print("="*70)
+            logger.info("                          部分验证失败 ✗")
+        logger.info("="*70)
         
         return 0 if all_passed else 1
         
     except MRRCalculationError as e:
-        print(f"\n错误: {e}")
+        logger.error(f"MRR计算错误: {e}")
         return 1
     except Exception as e:
-        print(f"\n发生未知错误: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.error(f"发生未知错误: {e}", exc_info=True)
         return 2
 
 
@@ -585,7 +610,7 @@ def main():
         epilog="""
 示例:
   python3 test_mrr_calculation.py -f subscription_monthly_changes.csv
-  python3 test_mrr_calculator.py --file /path/to/data.csv --report
+  python3 test_mrr_calculation.py --file /path/to/data.csv --report
   python3 test_mrr_calculation.py --file data.csv --tests  # 只运行单元测试
         """
     )
@@ -603,7 +628,15 @@ def main():
                         action='store_true',
                         help='只运行单元测试，不运行详细报告')
     
+    parser.add_argument('--debug', 
+                        action='store_true',
+                        help='启用调试日志')
+    
     args = parser.parse_args()
+    
+    # 设置日志级别
+    if args.debug:
+        logging.getLogger().setLevel(logging.DEBUG)
     
     # 设置测试类的数据文件
     TestMRRCalculation.DATA_FILE = args.file
@@ -612,15 +645,15 @@ def main():
     
     # 运行详细报告
     if not args.tests:
-        print("\n运行详细验证报告...")
+        logger.info("运行详细验证报告...")
         report_code = run_detailed_report(args.file)
         exit_code = max(exit_code, report_code)
     
     # 运行单元测试
     if not args.report:
-        print("\n" + "#"*70)
-        print("#                    运行单元测试")
-        print("#"*70)
+        logger.info("\n" + "#"*70)
+        logger.info("#                    运行单元测试")
+        logger.info("#"*70)
         
         # 创建测试套件
         loader = unittest.TestLoader()

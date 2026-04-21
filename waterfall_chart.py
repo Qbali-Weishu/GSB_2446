@@ -4,59 +4,23 @@ import numpy as np
 import argparse
 import os
 import sys
+import logging
 from typing import Optional
 from mrr_calculator import MRRCalculator, MRRCalculationError
+from font_config import configure_matplotlib_fonts, get_font_config_info
 
-
-def configure_chinese_font():
-    """
-    配置matplotlib中文字体支持
-    
-    尝试多种常见的中文字体，确保在不同系统上都能正常显示中文
-    """
-    # 常见的中文字体列表（按优先级排序）
-    chinese_fonts = [
-        'PingFang SC',           # macOS 默认中文字体
-        'Hiragino Sans GB',      # macOS 旧版中文字体
-        'Heiti SC',              # macOS 黑体
-        'Microsoft YaHei',       # Windows 微软雅黑
-        'SimHei',                # Windows 黑体
-        'STSong',                # Windows 宋体
-        'Noto Sans CJK SC',      # Google Noto 字体
-        'WenQuanYi Micro Hei',   # Linux 文泉驿微米黑
-        'Droid Sans Fallback',   # Android 默认字体
-        'Arial Unicode MS',      # 通用Unicode字体
-    ]
-    
-    # 尝试设置中文字体
-    font_set = False
-    for font in chinese_fonts:
-        try:
-            mpl.rcParams['font.sans-serif'] = [font] + mpl.rcParams['font.sans-serif']
-            # 测试字体是否可用
-            test_fig = plt.figure()
-            test_fig.text(0.5, 0.5, '测试中文', fontfamily=font)
-            plt.close(test_fig)
-            font_set = True
-            print(f"已设置中文字体: {font}")
-            break
-        except Exception:
-            continue
-    
-    if not font_set:
-        print("警告: 未找到合适的中文字体，中文可能显示为方块。")
-        print("建议安装以下字体之一: PingFang SC, Microsoft YaHei, SimHei, Noto Sans CJK SC")
-    
-    # 解决负号显示问题
-    mpl.rcParams['axes.unicode_minus'] = False
-    
-    return font_set
+# 配置日志
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 
 def create_waterfall_chart(
     calculator: MRRCalculator, 
     save_path: str = 'mrr_waterfall_chart.png',
-    show_plot: bool = False
+    show_plot: bool = True
 ) -> Optional[str]:
     """
     创建MRR瀑布图
@@ -64,7 +28,7 @@ def create_waterfall_chart(
     参数:
         calculator: MRRCalculator实例
         save_path: 图表保存路径
-        show_plot: 是否显示图表（默认为False，避免在非交互环境出错）
+        show_plot: 是否显示图表（默认为True，默认显示）
         
     返回:
         保存的文件路径，如果失败则返回None
@@ -94,24 +58,32 @@ def create_waterfall_chart(
             '月末MRR': '#9B59B6'
         }
         
-        # 计算柱子的底部位置
-        bottoms = []
-        current_bottom = 0
+        # ========== 简化的瀑布图底部计算逻辑 ==========
+        # 使用循环增量累加，简单清晰
+        # 
+        # 原理：
+        # - 月初MRR: 基准值，bottom=0, height=value
+        # - 新购/流失/升级/降级: 变动值，bottom=前一个累计值，height=change
+        # - 月末MRR: 基准值，bottom=0, height=value
         
-        for i, label in enumerate(labels):
-            if label == '月初MRR':
+        bottoms = []
+        heights = []
+        
+        for i, (label, value, change, cum) in enumerate(zip(labels, values, changes, cumulative)):
+            if label in ['月初MRR', '月末MRR']:
+                # 基准值：从0开始，高度就是value
                 bottoms.append(0)
-                current_bottom = cumulative[i]
-            elif label == '月末MRR':
-                bottoms.append(0)
+                heights.append(value)
             else:
-                bottoms.append(current_bottom - cumulative[i] if changes[i] < 0 else current_bottom)
-                current_bottom = cumulative[i]
+                # 变动值：从前一个累计值开始，高度是change
+                # 注意：matplotlib的bar如果height是负数，会向下绘制
+                bottoms.append(cumulative[i-1])
+                heights.append(change)
         
         # 绘制瀑布图
         bars = ax.bar(
             range(len(labels)),
-            values,
+            heights,
             bottom=bottoms,
             color=[colors.get(label, '#808080') for label in labels],
             edgecolor='black',
@@ -208,17 +180,18 @@ def create_waterfall_chart(
         save_dir = os.path.dirname(save_path)
         if save_dir and not os.path.exists(save_dir):
             os.makedirs(save_dir)
+            logger.info(f"已创建目录: {save_dir}")
         
         # 保存图表
         plt.savefig(save_path, dpi=300, bbox_inches='tight')
-        print(f"瀑布图已保存至: {save_path}")
+        logger.info(f"瀑布图已保存至: {save_path}")
         
-        # 只有在明确要求时才显示图表
+        # 默认显示图表
         if show_plot:
             try:
                 plt.show()
             except Exception as e:
-                print(f"警告: 无法显示图表: {e}")
+                logger.warning(f"无法显示图表: {e}")
         
         # 关闭图表，释放资源
         plt.close(fig)
@@ -226,9 +199,7 @@ def create_waterfall_chart(
         return save_path
         
     except Exception as e:
-        print(f"创建瀑布图时发生错误: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.error(f"创建瀑布图时发生错误: {e}", exc_info=True)
         try:
             plt.close('all')
         except:
@@ -245,7 +216,8 @@ def main():
 示例:
   python3 waterfall_chart.py -f subscription_monthly_changes.csv -o mrr_chart.png
   python3 waterfall_chart.py --file /path/to/data.csv --output /path/to/chart.png
-  python3 waterfall_chart.py --file data.csv --show  # 显示图表（仅在交互环境）
+  python3 waterfall_chart.py --file data.csv --no-show  # 不显示图表
+  python3 waterfall_chart.py --font-info  # 显示字体配置信息
         """
     )
     
@@ -259,56 +231,78 @@ def main():
                         default='mrr_waterfall_chart.png',
                         help='输出图表路径 (默认: mrr_waterfall_chart.png)')
     
-    parser.add_argument('--show', 
+    parser.add_argument('--no-show', 
                         action='store_true',
-                        help='是否显示图表（仅在交互环境使用，默认不显示）')
+                        help='不显示图表（默认显示）')
     
     parser.add_argument('--no-font-config', 
                         action='store_true',
                         help='跳过中文字体配置（用于测试或已知字体问题时）')
     
+    parser.add_argument('--font-info', 
+                        action='store_true',
+                        help='显示字体配置信息后退出')
+    
+    parser.add_argument('--debug', 
+                        action='store_true',
+                        help='启用调试日志')
+    
     args = parser.parse_args()
+    
+    # 设置日志级别
+    if args.debug:
+        logging.getLogger().setLevel(logging.DEBUG)
+    
+    # 显示字体配置信息
+    if args.font_info:
+        font_info = get_font_config_info()
+        logger.info("字体配置信息:")
+        for key, value in font_info.items():
+            logger.info(f"  {key}: {value}")
+        return 0
     
     try:
         # 配置中文字体
         if not args.no_font_config:
-            configure_chinese_font()
+            font_configured = configure_matplotlib_fonts()
+            if font_configured:
+                logger.info("中文字体配置成功")
+            else:
+                logger.warning("中文字体配置失败，中文可能显示为方块")
         
         # 创建MRR计算器
-        print(f"加载数据文件: {args.file}")
+        logger.info(f"加载数据文件: {args.file}")
         calculator = MRRCalculator(args.file)
         
         # 显示计算摘要
-        print(calculator.get_metrics_summary())
+        logger.info(calculator.get_metrics_summary())
         
         # 生成瀑布图
-        print(f"\n生成瀑布图...")
+        logger.info("生成瀑布图...")
         saved_path = create_waterfall_chart(
             calculator, 
             save_path=args.output,
-            show_plot=args.show
+            show_plot=not args.no_show  # 默认显示，--no-show时不显示
         )
         
         if saved_path:
-            print("\n瀑布图生成成功!")
+            logger.info("瀑布图生成成功!")
             return 0
         else:
-            print("\n瀑布图生成失败!")
+            logger.error("瀑布图生成失败!")
             return 1
         
     except MRRCalculationError as e:
-        print(f"\n错误: {e}")
+        logger.error(f"MRR计算错误: {e}")
         return 1
     except FileNotFoundError as e:
-        print(f"\n文件未找到: {e}")
+        logger.error(f"文件未找到: {e}")
         return 1
     except PermissionError as e:
-        print(f"\n权限错误: {e}")
+        logger.error(f"权限错误: {e}")
         return 1
     except Exception as e:
-        print(f"\n发生未知错误: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.error(f"发生未知错误: {e}", exc_info=True)
         return 2
 
 

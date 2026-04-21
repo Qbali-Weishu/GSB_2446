@@ -1,5 +1,14 @@
 import csv
 import argparse
+import logging
+
+# 配置日志
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
 
 def generate_demo_data(output_file: str = 'subscription_monthly_changes.csv'):
     """
@@ -78,12 +87,12 @@ def generate_demo_data(output_file: str = 'subscription_monthly_changes.csv'):
         })
         customer_id += 1
     
-    # ========== 降级客户: 6位 ==========
+    # ========== 降级客户: 7位 ==========
     # 降级客户特征: 0<本月金额<上月金额
     downgrade_data = [
         (100, 50), (150, 100), (200, 150), (300, 200),
         (500, 300), (200, 100), (300, 150)
-    ][:6]  # 确保正好6位
+    ]  # 正好7位
     for last, current in downgrade_data:
         customers.append({
             'customer_id': f'C{customer_id:04d}',
@@ -123,30 +132,30 @@ def generate_demo_data(output_file: str = 'subscription_monthly_changes.csv'):
             amount_summary[ct]['last_total'] += customer['last_month_amount']
             amount_summary[ct]['current_total'] += customer['current_month_amount']
         
-        print(f"成功生成demo数据: {output_file}")
-        print(f"总计生成 {len(customers)} 条客户订阅记录")
-        print("\n各类变动类型统计:")
+        logger.info(f"成功生成demo数据: {output_file}")
+        logger.info(f"总计生成 {len(customers)} 条客户订阅记录")
+        logger.info("\n各类变动类型统计:")
         for ct in ['新购', '续费', '流失', '升级', '降级']:
             if ct in amount_summary:
                 s = amount_summary[ct]
-                print(f"  {ct}: {s['count']} 位客户")
-                print(f"    上月金额总计: ${s['last_total']:,.0f}, 本月金额总计: ${s['current_total']:,.0f}")
+                logger.info(f"  {ct}: {s['count']} 位客户")
+                logger.info(f"    上月金额总计: ${s['last_total']:,.0f}, 本月金额总计: ${s['current_total']:,.0f}")
         
         # 验证总数
-        print("\n数据验证:")
+        logger.info("\n数据验证:")
         total_last = sum(c['last_month_amount'] for c in customers)
         total_current = sum(c['current_month_amount'] for c in customers)
-        print(f"  所有客户上月金额总计: ${total_last:,.0f}")
-        print(f"  所有客户本月金额总计: ${total_current:,.0f}")
-        print(f"  净变动: ${total_current - total_last:,.0f}")
+        logger.info(f"  所有客户上月金额总计: ${total_last:,.0f}")
+        logger.info(f"  所有客户本月金额总计: ${total_current:,.0f}")
+        logger.info(f"  净变动: ${total_current - total_last:,.0f}")
         
         return customers
         
     except IOError as e:
-        print(f"文件写入错误: {e}")
+        logger.error(f"文件写入错误: {e}")
         return None
     except Exception as e:
-        print(f"生成数据时发生错误: {e}")
+        logger.error(f"生成数据时发生错误: {e}", exc_info=True)
         return None
 
 
@@ -154,6 +163,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='生成SaaS订阅月度数据')
     parser.add_argument('-o', '--output', type=str, default='subscription_monthly_changes.csv',
                         help='输出文件路径 (默认: subscription_monthly_changes.csv)')
+    parser.add_argument('--debug', 
+                        action='store_true',
+                        help='启用调试日志')
     args = parser.parse_args()
+    
+    # 设置日志级别
+    if args.debug:
+        logging.getLogger().setLevel(logging.DEBUG)
     
     generate_demo_data(args.output)

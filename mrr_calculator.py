@@ -1,7 +1,15 @@
 import csv
 import argparse
+import logging
 from typing import List, Dict, Optional
 from pathlib import Path
+
+# 配置日志
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
 
 class MRRCalculationError(Exception):
@@ -421,28 +429,26 @@ def main():
     
     try:
         calculator = MRRCalculator(args.file)
-        print(calculator.get_metrics_summary())
+        logger.info(calculator.get_metrics_summary())
         
         # 显示各类变动类型统计
         stats = calculator.get_change_type_stats()
-        print("\n【各类变动类型详细统计】")
+        logger.info("\n【各类变动类型详细统计】")
         for ct in sorted(stats.keys()):
             s = stats[ct]
-            print(f"\n{ct}:")
-            print(f"  客户数量: {s['count']} 位")
-            print(f"  上月金额总计: ${s['last_month_total']:,.0f}")
-            print(f"  本月金额总计: ${s['current_month_total']:,.0f}")
-            print(f"  净变动金额: ${s['net_change']:,.0f}")
+            logger.info(f"\n{ct}:")
+            logger.info(f"  客户数量: {s['count']} 位")
+            logger.info(f"  上月金额总计: ${s['last_month_total']:,.0f}")
+            logger.info(f"  本月金额总计: ${s['current_month_total']:,.0f}")
+            logger.info(f"  净变动金额: ${s['net_change']:,.0f}")
         
         return 0
         
     except MRRCalculationError as e:
-        print(f"\n错误: {e}")
+        logger.error(f"MRR计算错误: {e}")
         return 1
     except Exception as e:
-        print(f"\n发生未知错误: {e}")
-        import traceback
-        traceback.print_exc()
+        logger.error(f"发生未知错误: {e}", exc_info=True)
         return 2
 
 
