@@ -15,7 +15,7 @@ from mrr_calculator import (
     DataValidationError
 )
 from waterfall_chart import create_waterfall_chart
-from font_config import configure_matplotlib_fonts
+from font_config import configure_matplotlib_fonts, suppress_font_warnings
 
 # 配置日志
 logging.basicConfig(
@@ -38,13 +38,15 @@ class TestMRRCalculation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         """设置测试环境"""
-        # 配置中文字体
-        logger.info("配置中文字体...")
-        font_configured = configure_matplotlib_fonts()
+        # 静默所有字体警告
+        suppress_font_warnings()
+        
+        # 配置中文字体（静默模式）
+        font_configured = configure_matplotlib_fonts(force_refresh=True, silent=True)
         if font_configured:
             logger.info("中文字体配置成功")
         else:
-            logger.warning("中文字体配置失败，中文可能显示为方块")
+            logger.debug("中文字体配置失败，中文可能显示为方块")
         
         # 检查数据文件是否存在
         if not os.path.exists(cls.DATA_FILE):
