@@ -1,10 +1,39 @@
-import unittest
-import csv
+import warnings
+import logging
 import os
 import sys
+
+# ========== 关键：在导入任何 matplotlib 相关模块之前就抑制警告 ==========
+# 这确保在导入 font_config、waterfall_chart 等模块时不会显示警告
+
+# 抑制 UserWarning
+warnings.filterwarnings('ignore', category=UserWarning)
+warnings.filterwarnings('ignore', message='.*Glyph.*missing.*')
+warnings.filterwarnings('ignore', message='.*font.*')
+warnings.filterwarnings('ignore', message='.*Font.*')
+warnings.filterwarnings('ignore', message='.*matplotlib.*')
+warnings.filterwarnings('ignore', message='.*writable directory.*')
+warnings.filterwarnings('ignore', message='.*cache directory.*')
+warnings.filterwarnings('ignore', message='.*MPLCONFIGDIR.*')
+warnings.filterwarnings('ignore', message='.*building the font cache.*')
+
+# 配置日志 - 设置 matplotlib 相关日志为 ERROR 级别
+logging.getLogger('matplotlib').setLevel(logging.ERROR)
+logging.getLogger('matplotlib.font_manager').setLevel(logging.ERROR)
+logging.getLogger('matplotlib.mathtext').setLevel(logging.ERROR)
+logging.getLogger('matplotlib.backends').setLevel(logging.ERROR)
+
+# 配置主日志
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+import unittest
+import csv
 import argparse
 import tempfile
-import logging
 from pathlib import Path
 from typing import List, Dict
 
@@ -16,13 +45,6 @@ from mrr_calculator import (
 )
 from waterfall_chart import create_waterfall_chart
 from font_config import configure_matplotlib_fonts, suppress_font_warnings
-
-# 配置日志
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 
 class TestMRRCalculation(unittest.TestCase):
